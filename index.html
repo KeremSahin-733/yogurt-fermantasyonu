@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yoğurtta fermantasyon 3D</title>
+<meta name="claude:search" content="Yoğurtta laktik asit fermantasyonunu anlatan 3D biyoloji modeli. Bakteri hücresi döndürülür ve laktozdan yoğurda giden beş adım düğmelerle izlenir.">
+<style>
+:root{--bg:#fbfaf6;--fg:#1c2421;--mu:#5c6963;--card:#fff;--ln:#dde3df}
+@media(prefers-color-scheme:dark){:root{--bg:#121816;--fg:#eef3f0;--mu:#a3b0aa;--card:#1b2320;--ln:#2e3a35}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 40px}
+h1{font-size:24px;line-height:1.25;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}
+p{margin:4px 0}.mu{color:var(--mu);font-size:14px}
+#v{height:380px;touch-action:none;cursor:grab;background:var(--card);border:1px solid var(--ln);border-radius:16px;overflow:hidden;margin-top:12px}
+.leg{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:13px;margin:8px 0}
+.info{min-height:110px;text-align:center}
+.btn{display:flex;gap:10px;justify-content:center}
+button{font:inherit;padding:10px 26px;border-radius:10px;border:1px solid var(--ln);background:var(--card);color:var(--fg)}
+button:disabled{opacity:.4}
+.eq{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;text-align:center}
+.wrap{position:relative}.tag{position:absolute;transform:translate(-50%,0);font-size:12px;background:var(--card);border:1px solid var(--ln);border-radius:6px;padding:0 6px;pointer-events:none;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0;text-align:center}.stats div{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:6px;font-size:13px}.stats b{display:block;font-size:20px}
+.q{margin:14px 0}.q button{display:block;width:100%;margin:6px 0;text-align:left;padding:8px 12px}.q button.ok{border-color:#1D9E75;background:#1d9e7533}.q button.no{border-color:#E24B4A;background:#e24b4a33}
+</style></head><body><main>
+<h1>Yoğurtta laktik asit fermantasyonu</h1>
+<p class="mu">Modeli sürükleyerek döndür, İleri ile adımları izle.</p>
+<div class="wrap"><div id="v" role="img" aria-label="Yoğurt bakterisinin döndürülebilir 3D modeli"></div>
+</div>
+<div class="btn" style="margin-top:8px"><button id="zo" aria-label="Uzaklaştır">−</button><button id="play">▶ Oynat</button><button id="zi" aria-label="Yakınlaştır">+</button></div>
+<div class="stats" aria-live="polite"><div>Net ATP<b id="atp"></b></div><div>NADH<b id="nadh"></b></div><div>pH (yaklaşık)<b id="ph"></b></div></div>
+<div class="leg"><span><b style="color:#378ADD">●</b> glikoz</span><span><b style="color:#7F77DD">●</b> galaktoz</span><span><b style="color:#D85A30">●</b> pirüvat</span><span><b style="color:#E24B4A">●</b> laktik asit</span><span><b style="color:#BA7517">●</b> kazein</span></div>
+<div class="info" aria-live="polite"><p><strong id="t"></strong></p><p id="d"></p></div>
+<div class="btn"><button id="p">Geri</button><button id="n">İleri</button></div>
+<h2>Net denklem</h2>
+<div class="eq">C₆H₁₂O₆ + 2 ADP + 2 Pᵢ → 2 C₃H₆O₃ + 2 ATP</div>
+<h2>Kullanılan bakteriler</h2>
+<p><em>Lactobacillus bulgaricus</em> ve <em>Streptococcus thermophilus</em>. Süt 40–45 °C'de mayalanır.</p>
+<h2>Kendini test et</h2>
+<div id="quiz"></div>
+<p class="mu" id="score" aria-live="polite"></p>
+<p class="mu">Model sadeleştirilmiştir; boyutlar gerçek ölçekte değildir.</p>
+</main>
+<script>
+const THREE=(()=>{
+class V{constructor(x=0,y=0,z=0){this.set(x,y,z)}set(x,y,z){this.x=x;this.y=y;this.z=z;return this}copy(v){return this.set(v.x,v.y,v.z)}
+lerp(v,a){this.x+=(v.x-this.x)*a;this.y+=(v.y-this.y)*a;this.z+=(v.z-this.z)*a;return this}
+project(c){const f=1/Math.tan(c.fov*Math.PI/360),d=c.position.z-this.z;return this.set(this.x*f/c.aspect/d,this.y*f/d,d)}}
+const turn=(v,r)=>{const cy=Math.cos(r.y),sy=Math.sin(r.y),cx=Math.cos(r.x),sx=Math.sin(r.x);const x=v.x*cy+v.z*sy,z=-v.x*sy+v.z*cy;return v.set(x,v.y*cx-z*sx,v.y*sx+z*cx)};
+class O{constructor(){this.position=new V;this.rotation=new V;this.children=[];this.userData={};this.visible=true}
+add(c){c.parent=this;this.children.push(c)}
+getWorldPosition(v){v.copy(this.position);let p=this.parent;while(p){turn(v,p.rotation);v.x+=p.position.x;v.y+=p.position.y;v.z+=p.position.z;p=p.parent}return v}}
+class Mesh extends O{constructor(g,m){super();this.g=g;this.m=m}}
+class Camera extends O{constructor(fov,aspect){super();this.fov=fov;this.aspect=aspect}updateProjectionMatrix(){}}
+class Renderer{constructor(){this.domElement=document.createElement('canvas');this.c=this.domElement.getContext('2d');this.k=1}
+setPixelRatio(k){this.k=k||1}
+setSize(w,h){const e=this.domElement;this.w=w;this.h=h;e.width=w*this.k;e.height=h*this.k;e.style.width=w+'px';e.style.height=h+'px'}
+render(sc,cam){const c=this.c,w=this.w,h=this.h,balls=[];let body=null;
+c.setTransform(this.k,0,0,this.k,0,0);c.clearRect(0,0,w,h);
+const px=v=>{v.project(cam);return{x:(v.x+1)/2*w,y:(1-v.y)/2*h,d:v.z,s:h/2/Math.tan(cam.fov*Math.PI/360)/v.z}};
+(function walk(o){if(!o.visible)return;if(o.g&&o.g.type=='cyl')body=o;else if(o.g&&o.g.type=='ball')balls.push({o,p:px(o.getWorldPosition(new V))});o.children.forEach(walk)})(sc);
+if(body){const root=body.parent,end=x=>{const v=turn(new V(x,0,0),root.rotation);return px(v)},a=end(-1.7),b=end(1.7);
+c.lineCap='round';c.strokeStyle='rgba(29,158,117,.22)';c.lineWidth=3.4*(a.s+b.s)/2;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x+.01,b.y);c.stroke()}
+balls.sort((a,b)=>b.p.d-a.p.d).forEach(({o,p})=>{const r=o.g.r*p.s,g=c.createRadialGradient(p.x-r*.35,p.y-r*.4,r*.1,p.x,p.y,r);
+g.addColorStop(0,'#fff');g.addColorStop(.3,o.m.hex);g.addColorStop(1,o.m.hex);c.fillStyle=g;c.beginPath();c.arc(p.x,p.y,r,0,7);c.fill()})}}
+return{Vector3:V,Group:O,Scene:O,Mesh,PerspectiveCamera:Camera,WebGLRenderer:Renderer,DoubleSide:2,
+AmbientLight:O,DirectionalLight:O,
+CylinderGeometry:class{constructor(){this.type='cyl'}},
+SphereGeometry:class{constructor(r,a,b,c,d,e,f){this.r=r;this.type=f===undefined?'ball':'cap'}},
+MeshPhongMaterial:class{constructor(o){this.hex='#'+o.color.toString(16).padStart(6,'0')}}}})();
+</script>
+<script>
+const $=i=>document.getElementById(i),box=$('v'),t=$('t'),d=$('d'),p=$('p'),n=$('n');
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,100);
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true});
+r.setPixelRatio(devicePixelRatio);box.appendChild(r.domElement);
+let zoom=1;
+function size(){const W=box.clientWidth,H=box.clientHeight;r.setSize(W,H);cam.aspect=W/H;cam.position.z=Math.max(11,9.5*H/W+2)/zoom;cam.updateProjectionMatrix()}
+size();addEventListener('resize',size);
+sc.add(new THREE.AmbientLight(0xffffff,.65));
+const l=new THREE.DirectionalLight(0xffffff,.6);l.position.set(3,5,6);sc.add(l);
+const root=new THREE.Group();sc.add(root);
+const cell=new THREE.MeshPhongMaterial({color:0x1D9E75,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
+const cyl=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,3.4,32,1,true),cell);cyl.rotation.z=Math.PI/2;root.add(cyl);
+[-1,1].forEach(s=>{const c=new THREE.Mesh(new THREE.SphereGeometry(1.7,32,16,0,Math.PI*2,0,Math.PI/2),cell);c.position.x=1.7*s;c.rotation.z=-s*Math.PI/2;root.add(c)});
+const ball=(g,x,y,z,s,c)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(s,20,14),new THREE.MeshPhongMaterial({color:c}));m.position.set(x,y,z);g.add(m);return m};
+const ring=c=>{const g=new THREE.Group();for(let i=0;i<6;i++){const a=i*Math.PI/3;ball(g,.42*Math.cos(a),.42*Math.sin(a),0,.2,c)}root.add(g);return g};
+const chain=c=>{const g=new THREE.Group();ball(g,-.32,0,0,.2,c);ball(g,0,.18,0,.2,c);ball(g,.32,0,0,.2,c);root.add(g);return g};
+const glu=ring(0x378ADD),gal=ring(0x7F77DD),pyr=[chain(0xD85A30),chain(0xD85A30)],lac=[chain(0xE24B4A),chain(0xE24B4A)];
+const cas=[];for(let i=0;i<18;i++){const a=i*2.4,y=(i%3-1)*1.3;cas.push({m:ball(root,0,0,0,.22,0xBA7517),far:[4.2*Math.cos(a),y*1.8,3*Math.sin(a)],near:[-1.6+.33*(i%5),-2.6+.3*(i%3),.3*(i%4)-.45]})}
+const S=[
+['1. Süt: laktoz','Laktoz, glikoz ve galaktozdan oluşur. Bakteri onu içine alır.',[-3.6,.6],[-2.7,.6]],
+['2. Parçalanma','Hücre içinde laktaz enzimi laktozu ikiye ayırır. Galaktozun çoğu dışarı atılır.',[-.6,0],[2.6,2.3]],
+['3. Glikoliz','1 glikozdan 2 pirüvat oluşur. Net 2 ATP kazanılır, 2 NADH oluşur.',[-.6,0],[2.6,2.3]],
+['4. Laktik asit','Pirüvat, NADH’den H alır ve laktik aside dönüşür. NAD⁺ yenilenir.',[-.6,0],[2.6,2.3]],
+['5. Yoğurt','Laktik asit dışarı çıkar, pH düşer, kazein proteinleri pıhtılaşır.',[-.6,0],[2.6,2.3]]];
+let k=0;
+const at=(g,x,y,z)=>g.userData.to=new THREE.Vector3(x,y,z||0);
+const V=[[0,0,'6,6'],[0,0,'6,6'],[2,2,'6,6'],[2,0,'6,3'],[2,0,'4,5']];
+const tags=[[glu,'glikoz'],[gal,'galaktoz'],[pyr[0],'pirüvat'],[lac[0],'laktik asit'],[cas[1].m,'kazein']].map(([o,x])=>{const e=document.createElement('span');e.className='tag';e.textContent=x;box.parentNode.appendChild(e);return[o,e]});
+const v3=new THREE.Vector3();
+function label(){tags.forEach(([o,e])=>{o.getWorldPosition(v3);v3.y-=.45;v3.project(cam);const x=(v3.x+1)/2*box.clientWidth,y=(1-v3.y)/2*box.clientHeight+box.offsetTop;e.hidden=!o.visible||Math.abs(v3.x)>.9||Math.abs(v3.y)>.95;e.style.left=x+'px';e.style.top=y+'px'})}
+function go(){const s=S[k];$('atp').textContent=V[k][0];$('nadh').textContent=V[k][1];$('ph').textContent=V[k][2];t.textContent=s[0];d.textContent=s[1];p.disabled=k==0;n.textContent=k==4?'Baştan':'İleri';
+at(glu,...s[2]);at(gal,...s[3]);glu.visible=k<2;
+pyr.forEach((g,i)=>{g.visible=k==2;at(g,i?.8:-.8,0)});
+lac.forEach((g,i)=>{g.visible=k>2;k==4?at(g,i?1.4:-1.4,-2.3):at(g,i?.8:-.8,0)});
+cas.forEach(c=>at(c.m,...(k==4?c.near:c.far)))}
+let timer=null;
+const stop=()=>{clearInterval(timer);timer=null;$('play').textContent='▶ Oynat'};
+p.onclick=()=>{stop();k--;go()};n.onclick=()=>{stop();k=(k+1)%5;go()};
+$('play').onclick=()=>{if(timer)return stop();if(k==4){k=0;go()}$('play').textContent='❚❚ Durdur';timer=setInterval(()=>{k++;go();if(k==4)stop()},3500)};
+$('zi').onclick=()=>{zoom=Math.min(1.8,zoom*1.2);size()};$('zo').onclick=()=>{zoom=Math.max(.7,zoom/1.2);size()};
+const Q=[['Laktik asit fermantasyonu hücrenin neresinde olur?',['Mitokondri','Sitoplazma','Çekirdek'],1],
+['1 glikozdan net kaç ATP kazanılır?',['2','4','36'],0],
+['Sütü pıhtılaştıran nedir?',['Açığa çıkan CO₂','Isının tek başına etkisi','Laktik asidin pH’yi düşürmesi'],2]];
+let done=0,right=0;
+Q.forEach(([q,o,c],i)=>{const w=document.createElement('div');w.className='q';w.innerHTML='<p><strong>'+(i+1)+'. '+q+'</strong></p>';
+o.forEach((x,j)=>{const b=document.createElement('button');b.textContent=x;b.onclick=()=>{if(w.dataset.d)return;w.dataset.d=1;done++;if(j==c)right++;else b.className='no';w.querySelectorAll('button')[c].className='ok';if(done==Q.length)$('score').textContent='Skorun: '+right+'/'+Q.length};w.appendChild(b)});$('quiz').appendChild(w)});
+go();root.children.forEach(o=>o.userData.to&&o.position.copy(o.userData.to));
+pyr.concat(lac).forEach(o=>o.position.set(0,0,0));
+let drag=false,x=0,y=0,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,time=0;
+box.onpointerdown=e=>{drag=true;auto=false;x=e.clientX;y=e.clientY;box.setPointerCapture(e.pointerId)};
+box.onpointermove=e=>{if(!drag)return;root.rotation.y+=(e.clientX-x)*.01;root.rotation.x+=(e.clientY-y)*.01;x=e.clientX;y=e.clientY};
+box.onpointerup=box.onpointercancel=()=>drag=false;
+(function loop(){requestAnimationFrame(loop);time+=.01;if(auto)root.rotation.y=Math.sin(time*.6)*.35;
+root.children.forEach(o=>o.userData.to&&o.position.lerp(o.userData.to,.06));r.render(sc,cam);label()})();
+</script></body></html>
